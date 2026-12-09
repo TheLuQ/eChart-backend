@@ -54,13 +54,13 @@ type EventConnector struct {
 	CollectionName string
 }
 
-func (c *EventConnector) AddEvent(event *Event) error {
-	return c.Db.CreateDocument(c.CollectionName, CreateEvent(event))
+func (c *EventConnector) AddEvent(event *Event, bandId string) error {
+	return c.Db.CreateDocument("bands/"+bandId+"/"+c.CollectionName, CreateEvent(event))
 }
 
-func (c *EventConnector) GetShortEvents() ([]Event, error) {
+func (c *EventConnector) GetShortEvents(bandId string) ([]Event, error) {
 	var events []Event
-	docs, err := c.Db.SearchByQuery(c.CollectionName, ShortEventQuery())
+	docs, err := c.Db.SearchByQuery("bands/"+bandId+"/"+c.CollectionName, ShortEventQuery())
 	if err != nil {
 		return nil, err
 	}
@@ -75,9 +75,9 @@ func (c *EventConnector) GetShortEvents() ([]Event, error) {
 	return events, nil
 }
 
-func (c *EventConnector) GetShortEventsWithPagination(startAfterID string, limit int) ([]Event, error) {
+func (c *EventConnector) GetShortEventsWithPagination(bandId string, startAfterID string, limit int) ([]Event, error) {
 	var events []Event
-	docs, err := c.Db.SearchByQuery(c.CollectionName, PaginationQuery(startAfterID, limit))
+	docs, err := c.Db.SearchByQuery("bands/"+bandId+"/"+c.CollectionName, PaginationQuery(startAfterID, limit))
 	if err != nil {
 		return nil, err
 	}
@@ -92,8 +92,8 @@ func (c *EventConnector) GetShortEventsWithPagination(startAfterID string, limit
 	return events, nil
 }
 
-func (c EventConnector) GetEventDetails(id []string) ([]Event, error) {
-	docs, err := c.Db.SearchByQuery(c.CollectionName, IdQuery(id))
+func (c EventConnector) GetEventDetails(bandId string, id []string) ([]Event, error) {
+	docs, err := c.Db.SearchByQuery("bands/"+bandId+"/"+c.CollectionName, IdQuery(id))
 	if err != nil {
 		return nil, err
 	}

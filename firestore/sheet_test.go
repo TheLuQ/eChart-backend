@@ -154,19 +154,17 @@ func TestGetSheetsWithoutBaseURL(t *testing.T) {
 func TestGroupKey(t *testing.T) {
 	cases := []struct {
 		name  string
-		band  string
 		title string
 		want  string
 	}{
-		{name: "normal values", band: "Frank Sinatra Orchestra", title: "Fly Me to the Moon", want: "frank-sinatra-orchestra__fly-me-to-the-moon"},
-		{name: "collapses spaces and symbols", band: "  Big   Band ", title: "Fly  me --- to   the moon", want: "big-band__fly-me-to-the-moon"},
-		{name: "empty title", band: "Only Band", title: "", want: "only-band"},
-		{name: "empty band", band: "", title: "Only Title", want: "only-title"},
+		{name: "normal values", title: "Fly Me to the Moon", want: "fly-me-to-the-moon"},
+		{name: "collapses spaces and symbols", title: "Fly  me --- to   the moon", want: "fly-me-to-the-moon"},
+		{name: "empty title", title: "", want: ""},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := GroupKey(tc.band, tc.title)
+			got := GroupKey(tc.title)
 			if got != tc.want {
 				t.Fatalf("Expected group key %q but got %q", tc.want, got)
 			}

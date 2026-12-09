@@ -27,20 +27,6 @@ func init() {
 	sheetConnector = &firestore.SheetConnector{Db: dbConnector, CollectionName: os.Getenv("DB")}
 	functions.CloudEvent("AddEvent", AddEvent)
 	functions.CloudEvent("RemoveEvent", RemoveEvent)
-	functions.CloudEvent("MetadataUpdateEvent", ChangeMetadataEvent)
-}
-
-func ChangeMetadataEvent(ctx context.Context, e event.Event) error {
-	sheet, err := parseEvent(e)
-	if err != nil {
-		return err
-	}
-	err = sheetConnector.UpsertSheet(sheet)
-	if err != nil {
-		println("Error saving sheet to database: " + err.Error())
-		return err
-	}
-	return nil
 }
 
 func AddEvent(ctx context.Context, e event.Event) error {
@@ -50,7 +36,7 @@ func AddEvent(ctx context.Context, e event.Event) error {
 	}
 	println("Parsed sheet: " + sheet.Id + " with title: " + sheet.Title + " and name: " + sheet.Instrument.Name)
 
-	err = sheetConnector.AddSheet(sheet)
+	err = sheetConnector.AddSheet(sheet, sheet.Band)
 	if err != nil {
 		println("Error saving sheet to database: " + err.Error())
 		return err
@@ -64,7 +50,7 @@ func RemoveEvent(ctx context.Context, e event.Event) error {
 	if err != nil {
 		return err
 	}
-	err = sheetConnector.RemoveSheet(sheet)
+	err = sheetConnector.RemoveSheet(sheet, sheet.Band)
 	if err != nil {
 		println("Error saving sheet to database: " + err.Error())
 		return err

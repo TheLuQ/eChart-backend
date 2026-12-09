@@ -63,11 +63,11 @@ type SheetConnector struct {
 	CollectionName string
 }
 
-func (c *SheetConnector) SearchByGroupKeys(groupKeys []string) ([]Sheet, error) {
+func (c *SheetConnector) SearchByGroupKeys(groupKeys []string, bandId string) ([]Sheet, error) {
 	if len(groupKeys) == 0 {
 		return []Sheet{}, nil
 	}
-	docs, err := c.Db.SearchByQuery(c.CollectionName, GroupKeysQuery(groupKeys))
+	docs, err := c.Db.SearchByQuery("bands/"+bandId+"/"+c.CollectionName, GroupKeysQuery(groupKeys))
 	if err != nil {
 		return nil, err
 	}
@@ -78,32 +78,32 @@ func (c *SheetConnector) SearchByGroupKeys(groupKeys []string) ([]Sheet, error) 
 	return FlattenSheets(groups), nil
 }
 
-func (c *SheetConnector) GetAllTitles() ([]SheetGroup, error) {
-	docs, err := c.Db.SearchByQuery(c.CollectionName, GetTitles())
+func (c *SheetConnector) GetAllTitles(bandId string) ([]SheetGroup, error) {
+	docs, err := c.Db.SearchByQuery("bands/"+bandId+"/"+c.CollectionName, GetTitles())
 	if err != nil {
 		return nil, err
 	}
 	return ParseDocuments[SheetGroup](docs)
 }
 
-func (c *SheetConnector) AddSheet(sheet *Sheet) error {
-	return c.Db.UpdateDocumentWithGroupKey(c.CollectionName, GroupKey(sheet.Band, sheet.Title), AddSheetFn(sheet))
+func (c *SheetConnector) AddSheet(sheet *Sheet, bandId string) error {
+	return c.Db.UpdateDocumentWithGroupKey("bands/"+bandId+"/"+c.CollectionName, GroupKey(sheet.Title), AddSheetFn(sheet))
 }
 
-func (c *SheetConnector) UpsertSheet(sheet *Sheet) error {
-	return c.Db.UpdateDocumentWithGroupKey(c.CollectionName, GroupKey(sheet.Band, sheet.Title), UpsertSheetFn(sheet))
+func (c *SheetConnector) UpsertSheet(sheet *Sheet, bandId string) error {
+	return c.Db.UpdateDocumentWithGroupKey("bands/"+bandId+"/"+c.CollectionName, GroupKey(sheet.Title), UpsertSheetFn(sheet))
 }
 
-func (c *SheetConnector) RemoveSheet(sheet *Sheet) error {
-	return c.Db.UpdateDocumentWithGroupKey(c.CollectionName, GroupKey(sheet.Band, sheet.Title), RemoveSheetFn(sheet))
+func (c *SheetConnector) RemoveSheet(sheet *Sheet, bandId string) error {
+	return c.Db.UpdateDocumentWithGroupKey("bands/"+bandId+"/"+c.CollectionName, GroupKey(sheet.Title), RemoveSheetFn(sheet))
 }
 
-func (c *SheetConnector) CountDocuments() (int64, error) {
-	return c.Db.CountDocuments(c.CollectionName)
+func (c *SheetConnector) CountDocuments(bandId string) (int64, error) {
+	return c.Db.CountDocuments("bands/" + bandId + "/" + c.CollectionName)
 }
 
-func (c *SheetConnector) GetLastUpdatedDocument() (*SheetGroup, error) {
-	doc, err := c.Db.SearchSingleDocument(c.CollectionName, LastUpdatedQuery())
+func (c *SheetConnector) GetLastUpdatedDocument(bandId string) (*SheetGroup, error) {
+	doc, err := c.Db.SearchSingleDocument("bands/"+bandId+"/"+c.CollectionName, LastUpdatedQuery())
 	if err != nil {
 		return nil, err
 	}
@@ -114,17 +114,21 @@ func (c *SheetConnector) GetLastUpdatedDocument() (*SheetGroup, error) {
 	return sg, nil
 }
 
-func (c *SheetConnector) GetEtag() (string, error) {
-	doc, err := c.GetLastUpdatedDocument()
+func (c *SheetConnector) GetEtag(bandId string) (string, error) {
+	count, err := c.CountDocuments(bandId)
+	if err != nil {
+		return "", err
+	}
+	if count == 0 {
+		return ToETag(time.Time{}, 0), nil
+	}
+
+	doc, err := c.GetLastUpdatedDocument(bandId)
 	if err != nil {
 		return "", err
 	}
 	if doc == nil {
 		return "", fmt.Errorf("no documents found")
-	}
-	count, err := c.CountDocuments()
-	if err != nil {
-		return "", err
 	}
 	return ToETag(doc.LastUpdated, count), nil
 }
@@ -159,7 +163,7 @@ func AddSheetFn(sheet *Sheet) DocUpdateFn {
 			"sheets":       firestore.ArrayUnion(sheet),
 			"title":        sheet.Title,
 			"band":         sheet.Band,
-			"group_key":    GroupKey(sheet.Band, sheet.Title),
+			"group_key":    GroupKey(sheet.Title),
 			"last_updated": time.Now().UTC(),
 		}, firestore.MergeAll)
 		return err
@@ -177,7 +181,7 @@ func UpsertSheetFn(sheet *Sheet) DocUpdateFn {
 		sg.AddSheetIfMissing(sheet)
 		sg.Title = sheet.Title
 		sg.Band = sheet.Band
-		sg.GroupKey = GroupKey(sheet.Band, sheet.Title)
+		sg.GroupKey = GroupKey(sheet.Title)
 		sg.LastUpdated = time.Now().UTC()
 		return transaction.Set(ref, sg)
 	}
@@ -281,22 +285,18 @@ func NewSheetGroup(title string, sheet Sheet) *SheetGroup {
 	return &SheetGroup{
 		Title:       title,
 		Band:        sheet.Band,
-		GroupKey:    GroupKey(sheet.Band, title),
+		GroupKey:    GroupKey(title),
 		LastUpdated: time.Now().UTC(),
 		Sheets:      []Sheet{sheet},
 	}
 }
 
-func GroupKey(band, title string) string {
-	normalizedBand := normalizeGroupPart(band)
+func GroupKey(title string) string {
 	normalizedTitle := normalizeGroupPart(title)
-	if normalizedBand == "" {
-		return normalizedTitle
-	}
 	if normalizedTitle == "" {
-		return normalizedBand
+		return ""
 	}
-	return normalizedBand + "__" + normalizedTitle
+	return normalizedTitle
 }
 
 func normalizeGroupPart(value string) string {
