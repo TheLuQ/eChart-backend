@@ -1,0 +1,22 @@
+ARG NODE_BASE_IMAGE=node:22
+FROM eclipse-temurin:21-jre-ubi9-minimal AS jdk21
+
+FROM ${NODE_BASE_IMAGE}
+
+COPY --from=jdk21 /opt/java/openjdk /opt/java/openjdk
+ENV JAVA_HOME=/opt/java/openjdk
+ENV PATH="$JAVA_HOME/bin:$PATH"
+
+COPY .npmrc /root/
+RUN npm install -g firebase-tools
+
+WORKDIR /app
+
+EXPOSE 8081 9099 4000 9150
+
+COPY firebase.json ./firebase.json
+COPY storage.rules ./storage.rules
+
+STOPSIGNAL SIGINT
+
+CMD ["firebase", "emulators:start", "--project", "demo-fake-project", "--only", "auth,firestore,storage", "--import=/root/firestore-data/export", "--export-on-exit"]

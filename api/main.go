@@ -13,8 +13,8 @@ import (
 
 func main() {
 	ctx := context.Background()
-	if emulatorHost := os.Getenv("DATASTORE_EMULATOR_HOST"); emulatorHost != "" {
-		log.Println("Using Datastore emulator at " + emulatorHost)
+	if emulatorHost := os.Getenv("FIRESTORE_EMULATOR_HOST"); emulatorHost != "" {
+		log.Println("Using Firestore emulator at " + emulatorHost)
 	}
 	tokenVerifier, err := auth.NewFirebaseTokenVerifier(ctx, os.Getenv("PROJECT_ID"))
 	if err != nil {

@@ -1,45 +1,41 @@
 services:
-  firestore:
+  firebase-emulators:
     build:
       context: .
-      dockerfile: Dockerfile.test.firestore
+      dockerfile: Dockerfile.firebase.emulator
       args:
-        - GO_BASE_IMAGE=${GO_BASE_IMAGE}
-        - GOPROXY=${GOPROXY}
-    container_name: firestore-dev
+        - NODE_BASE_IMAGE=${NODE_BASE_IMAGE}
+    init: true
+    env_file:
+      - .env.firebase
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:9099:9099"
+      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:9150:9150"
+      - "127.0.0.1:4443:4443"
+    volumes:
+      - firestore-data:/root/firestore-data
+    working_dir: /app
+    networks:
+      echart-backend_devcontainer_default:
+        aliases:
+          - ${FIREBASE_EMULATOR_HOSTNAME}
+
+  gcf-mock:
+    image: ${GO_BASE_IMAGE}
+    volumes:
+      - .:/app
+    working_dir: /app
     env_file:
       - .env
       - .env.gcf
+    command: go run cmd/gcf/main.go
     networks:
-      echart-backend_devcontainer_default:
-        aliases:
-          - ${FIRESTORE_EMULATOR_HOSTNAME}
+      - echart-backend_devcontainer_default
+    ports:
+      - 127.0.0.1::8080
 
-  fake-gcs-server:
-    image: fsouza/fake-gcs-server:latest
-    container_name: fake-gcs-server-dev
-    entrypoint: "fake-gcs-server -scheme http -port 4443 -public-host localhost"
-    networks:
-      echart-backend_devcontainer_default:
-        aliases:
-          - ${GCS_EMULATOR_HOSTNAME}
-
-  gcf-emulator:
-    build:
-      context: .
-      dockerfile: Dockerfile.gcf.mock
-      args:
-        - GO_BASE_IMAGE=${GO_BASE_IMAGE}
-        - GOPROXY=${GOPROXY}
-    env_file:
-      - .env.gcf
-      - .env
-    environment:
-      - FUNCTION_TARGET=AddEvent
-    networks:
-      echart-backend_devcontainer_default:
-        aliases:
-          - ${GCF_EMULATOR_HOSTNAME}
   rest-api:
     build:
       context: .
@@ -51,6 +47,12 @@ services:
     env_file:
       - .env
       - .env.gcf
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/" ]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+      start_period: 5s
     ports:
       - 127.0.0.1::8080
     networks:
@@ -61,3 +63,5 @@ services:
 networks:
   echart-backend_devcontainer_default:
     external: true
+volumes:
+  firestore-data:
